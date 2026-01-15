@@ -1507,6 +1507,15 @@ export class RoomService {
 		creatorUserId: UserID;
 		members: UserID[];
 	}) {
+		// Validate all external members before creating the room
+		// This ensures we don't create a room if any external member fails validation
+		for (const member of members) {
+			const targetServerName = extractDomainFromId(member);
+			if (targetServerName !== this.configService.serverName) {
+				await this.federationValidationService.validateOutboundUser(member);
+			}
+		}
+
 		const roomCreateEvent =
 			PersistentEventFactory.newCreateEvent(creatorUserId);
 
@@ -1657,12 +1666,6 @@ export class RoomService {
 			const targetServerName = extractDomainFromId(member);
 
 			if (targetServerName !== this.configService.serverName) {
-				// TODO this may not be the best place to do this validation
-				await this.federationValidationService.validateOutboundInvite(
-					member,
-					roomCreateEvent.roomId,
-				);
-
 				// get signed invite event
 				const inviteResponse = await this.federationService.inviteUser(
 					targetMembershipEvent,
